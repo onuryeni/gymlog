@@ -1,0 +1,1571 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>GymLog — Antrenman Takip</title>
+
+  <!-- iPhone PWA Meta Etiketleri -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="GymLog" />
+  <meta name="theme-color" content="#090d16" />
+
+  <!-- Inter Yazı Tipi -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          },
+          colors: {
+            obsidian: '#090d16',
+            card: '#111827',
+            cardHover: '#1a2234',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* iPhone çentik (notch) ve alt çubuk (home indicator) güvenli alanları */
+    :root {
+      --sat: env(safe-area-inset-top, 0px);
+      --sab: env(safe-area-inset-bottom, 0px);
+    }
+
+    html, body {
+      background-color: #090d16;
+      color: #f8fafc;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+
+    .safe-top {
+      padding-top: calc(var(--sat) + 0.75rem);
+    }
+
+    .safe-bottom {
+      padding-bottom: calc(var(--sab) + 0.5rem);
+    }
+
+    /* Yatay kaydırma çubuğunu gizle */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Sayı giriş oklarını gizle */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+<body class="bg-obsidian text-slate-100 min-h-screen flex flex-col selection:bg-emerald-500/30">
+
+  <!-- Üst Başlık (Sticky Header) -->
+  <header class="sticky top-0 z-30 bg-obsidian/90 backdrop-blur-md border-b border-slate-800/80 safe-top pb-3 px-4">
+    <div class="max-w-xl mx-auto flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6.5 6.5h-2a1 1 0 00-1 1v9a1 1 0 001 1h2m11-11h2a1 1 0 011 1v9a1 1 0 01-1 1h-2M6.5 4.5v15m11-15v15M6.5 12h11" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight text-white leading-tight">GymLog</h1>
+          <p id="headerSubtitle" class="text-xs text-slate-400 font-medium">Antrenman Takip</p>
+        </div>
+      </div>
+
+      <!-- Hızlı Sayaç Tetikleyici / Durum -->
+      <button id="quickTimerBtn" onclick="toggleQuickTimer()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700/80 text-xs font-semibold text-slate-200 transition active:scale-95">
+        <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2m6-2a10 10 0 11-20 0 10 10 0 0120 0z" />
+        </svg>
+        <span>120s Sayaç</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Ana İçerik Alanı -->
+  <main id="mainContent" class="flex-1 max-w-xl w-full mx-auto px-4 pt-4 pb-44">
+    <!-- Dinamik olarak JS tarafından doldurulacak -->
+  </main>
+
+  <!-- Otomatik 120 Saniyelik Dinlenme Sayacı (Sticky Floating Bar) -->
+  <div id="restTimerBar" class="hidden fixed left-0 right-0 bottom-[72px] z-40 px-3 pb-2 transition-all duration-300" style="bottom: calc(68px + env(safe-area-inset-bottom, 0px));">
+    <div class="max-w-xl mx-auto bg-slate-900/95 backdrop-blur-lg border border-emerald-500/40 rounded-2xl shadow-2xl shadow-black/60 overflow-hidden">
+      <!-- İlerleme Çubuğu -->
+      <div class="w-full h-1.5 bg-slate-800">
+        <div id="timerProgressBar" class="h-full bg-gradient-to-r from-emerald-400 to-teal-500 transition-all duration-300" style="width: 100%;"></div>
+      </div>
+      <div class="p-3 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-xl bg-emerald-500/15 flex items-center justify-center text-emerald-400">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2m6-2a10 10 0 11-20 0 10 10 0 0120 0z" />
+            </svg>
+          </div>
+          <div>
+            <div class="text-[10px] uppercase tracking-wider font-semibold text-slate-400">Dinlenme</div>
+            <div id="timerDisplay" class="text-xl font-extrabold tabular-nums text-white leading-none">02:00</div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <button onclick="adjustTimer(-15)" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 active:scale-95 transition">-15s</button>
+          <button onclick="adjustTimer(15)" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 active:scale-95 transition">+15s</button>
+          <button id="timerPauseBtn" onclick="togglePauseTimer()" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white active:scale-95 transition">Duraklat</button>
+          <button onclick="stopTimer()" class="p-2 rounded-xl bg-slate-800 hover:bg-rose-500/20 hover:text-rose-400 text-slate-400 active:scale-95 transition" aria-label="Kapat">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Alt Navigasyon Çubuğu (4 Sekme) -->
+  <nav class="fixed bottom-0 left-0 right-0 z-40 bg-slate-950/95 backdrop-blur-lg border-t border-slate-800/90 safe-bottom pt-2 px-2">
+    <div class="max-w-xl mx-auto grid grid-cols-4 gap-1">
+      <button onclick="switchTab('workout')" data-tab="workout" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition">
+        <svg class="w-6 h-6 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6.5 6.5h-2a1 1 0 00-1 1v9a1 1 0 001 1h2m11-11h2a1 1 0 011 1v9a1 1 0 01-1 1h-2M6.5 4.5v15m11-15v15M6.5 12h11" />
+        </svg>
+        <span class="text-[11px] font-semibold">Antrenman</span>
+      </button>
+
+      <button onclick="switchTab('program')" data-tab="program" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition">
+        <svg class="w-6 h-6 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+        </svg>
+        <span class="text-[11px] font-semibold">Program</span>
+      </button>
+
+      <button onclick="switchTab('library')" data-tab="library" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition">
+        <svg class="w-6 h-6 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+        </svg>
+        <span class="text-[11px] font-semibold">Kütüphane</span>
+      </button>
+
+      <button onclick="switchTab('backup')" data-tab="backup" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition">
+        <svg class="w-6 h-6 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <span class="text-[11px] font-semibold">Yedek & Geçmiş</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Genel Modal Kapsayıcı (Geçmiş, Onay, Hareket Seçici vb.) -->
+  <div id="modalOverlay" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div id="modalContent" class="w-full max-w-lg bg-slate-900 border border-slate-800 rounded-t-3xl sm:rounded-3xl max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+      <!-- Dinamik modal içeriği -->
+    </div>
+  </div>
+
+  <!-- Bildirim (Toast) Alanı -->
+  <div id="toastContainer" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none w-[90%] max-w-sm flex flex-col gap-2"></div>
+
+  <!-- Gizli JSON Yükleme Inputu -->
+  <input type="file" id="jsonFileInput" accept=".json,application/json" class="hidden" onchange="handleJsonImport(event)" />
+
+  <script>
+    // =========================================================================
+    // 1. VARSAYILAN VERİLER: EGZERSİZ KÜTÜPHANESİ & 5 GÜNLÜK PROGRAM
+    // =========================================================================
+    const STORAGE_KEY = 'gymlog_data_v1';
+    const MUSCLE_GROUPS = ['Göğüs', 'Sırt', 'Omuz', 'Bacak', 'Biceps', 'Triceps', 'Karın'];
+
+    const DEFAULT_EXERCISES = [
+      // Göğüs
+      { id: 'ex_incline_chest_press', name: 'Incline Chest Press', muscle: 'Göğüs', note: '' },
+      { id: 'ex_pec_deck_fly', name: 'Pec Deck Fly', muscle: 'Göğüs', note: '' },
+      { id: 'ex_flat_chest_press_machine', name: 'Flat Chest Press Machine', muscle: 'Göğüs', note: '' },
+      { id: 'ex_cable_crossover', name: 'Cable Crossover', muscle: 'Göğüs', note: '' },
+      { id: 'ex_barbell_bench_press', name: 'Barbell Bench Press', muscle: 'Göğüs', note: '' },
+      { id: 'ex_incline_dumbbell_press', name: 'Incline Dumbbell Press', muscle: 'Göğüs', note: '' },
+      { id: 'ex_flat_dumbbell_press', name: 'Flat Dumbbell Press', muscle: 'Göğüs', note: '' },
+      { id: 'ex_dumbbell_fly', name: 'Dumbbell Fly', muscle: 'Göğüs', note: '' },
+      { id: 'ex_chest_dips', name: 'Chest Dips', muscle: 'Göğüs', note: '' },
+      { id: 'ex_push_up', name: 'Push-Up (Şınav)', muscle: 'Göğüs', note: '' },
+
+      // Sırt
+      { id: 'ex_lat_pulldown', name: 'Lat Pulldown', muscle: 'Sırt', note: '' },
+      { id: 'ex_chest_supported_row', name: 'Chest-Supported Row', muscle: 'Sırt', note: '' },
+      { id: 'ex_seated_cable_row', name: 'Seated Cable Row', muscle: 'Sırt', note: '' },
+      { id: 'ex_close_grip_lat_pulldown', name: 'Close-Grip / Neutral-Grip Lat Pulldown', muscle: 'Sırt', note: '' },
+      { id: 'ex_single_arm_db_row', name: 'Single-Arm Dumbbell Row', muscle: 'Sırt', note: '' },
+      { id: 'ex_barbell_row', name: 'Barbell Bent-Over Row', muscle: 'Sırt', note: '' },
+      { id: 'ex_t_bar_row', name: 'T-Bar Row', muscle: 'Sırt', note: '' },
+      { id: 'ex_pull_up', name: 'Pull-Up (Barfiks)', muscle: 'Sırt', note: '' },
+      { id: 'ex_straight_arm_pulldown', name: 'Straight-Arm Cable Pulldown', muscle: 'Sırt', note: '' },
+      { id: 'ex_deadlift', name: 'Conventional Deadlift', muscle: 'Sırt', note: '' },
+      { id: 'ex_hyperextension', name: 'Back Extension (Hyperextension)', muscle: 'Sırt', note: '' },
+
+      // Omuz
+      { id: 'ex_lateral_raise', name: 'Lateral Raise', muscle: 'Omuz', note: '' },
+      { id: 'ex_reverse_pec_deck_fly', name: 'Reverse Pec Deck Fly', muscle: 'Omuz', note: '' },
+      { id: 'ex_cable_lateral_raise', name: 'Cable Lateral Raise', muscle: 'Omuz', note: '' },
+      { id: 'ex_db_shoulder_press', name: 'Dumbbell Shoulder Press', muscle: 'Omuz', note: '' },
+      { id: 'ex_machine_shoulder_press', name: 'Machine Shoulder Press', muscle: 'Omuz', note: '' },
+      { id: 'ex_overhead_barbell_press', name: 'Overhead Barbell Press', muscle: 'Omuz', note: '' },
+      { id: 'ex_face_pull', name: 'Face Pull', muscle: 'Omuz', note: '' },
+      { id: 'ex_front_raise', name: 'Dumbbell Front Raise', muscle: 'Omuz', note: '' },
+      { id: 'ex_rear_delt_db_fly', name: 'Rear Delt Dumbbell Fly', muscle: 'Omuz', note: '' },
+      { id: 'ex_barbell_shrug', name: 'Barbell / Dumbbell Shrug', muscle: 'Omuz', note: '' },
+
+      // Bacak
+      { id: 'ex_leg_press', name: 'Leg Press', muscle: 'Bacak', note: '' },
+      { id: 'ex_hack_squat', name: 'Hack Squat', muscle: 'Bacak', note: '' },
+      { id: 'ex_leg_curl', name: 'Leg Curl', muscle: 'Bacak', note: '' },
+      { id: 'ex_hip_adductor', name: 'Hip Adductor', muscle: 'Bacak', note: '' },
+      { id: 'ex_standing_calf_raise', name: 'Standing Calf Raise', muscle: 'Bacak', note: '' },
+      { id: 'ex_barbell_squat', name: 'Barbell Back Squat', muscle: 'Bacak', note: '' },
+      { id: 'ex_leg_extension', name: 'Leg Extension', muscle: 'Bacak', note: '' },
+      { id: 'ex_romanian_deadlift', name: 'Romanian Deadlift (RDL)', muscle: 'Bacak', note: '' },
+      { id: 'ex_bulgarian_split_squat', name: 'Bulgarian Split Squat', muscle: 'Bacak', note: '' },
+      { id: 'ex_walking_lunges', name: 'Walking Lunges', muscle: 'Bacak', note: '' },
+      { id: 'ex_hip_thrust', name: 'Hip Thrust', muscle: 'Bacak', note: '' },
+      { id: 'ex_hip_abductor', name: 'Hip Abductor', muscle: 'Bacak', note: '' },
+      { id: 'ex_seated_calf_raise', name: 'Seated Calf Raise', muscle: 'Bacak', note: '' },
+
+      // Biceps
+      { id: 'ex_concentration_curl', name: 'Concentration Curl', muscle: 'Biceps', note: '' },
+      { id: 'ex_hammer_curl', name: 'Hammer Curl', muscle: 'Biceps', note: '' },
+      { id: 'ex_spider_curl', name: 'Spider Curl', muscle: 'Biceps', note: '' },
+      { id: 'ex_cable_curl', name: 'Cable Curl', muscle: 'Biceps', note: '' },
+      { id: 'ex_barbell_curl', name: 'Barbell Curl', muscle: 'Biceps', note: '' },
+      { id: 'ex_ez_bar_curl', name: 'EZ-Bar Curl', muscle: 'Biceps', note: '' },
+      { id: 'ex_incline_db_curl', name: 'Incline Dumbbell Curl', muscle: 'Biceps', note: '' },
+      { id: 'ex_preacher_curl', name: 'Preacher Curl', muscle: 'Biceps', note: '' },
+      { id: 'ex_bayesian_curl', name: 'Bayesian Cable Curl', muscle: 'Biceps', note: '' },
+
+      // Triceps
+      { id: 'ex_overhead_cable_triceps', name: 'Overhead Cable Triceps Extension', muscle: 'Triceps', note: '' },
+      { id: 'ex_rope_triceps_pushdown', name: 'Rope Triceps Pushdown', muscle: 'Triceps', note: '' },
+      { id: 'ex_single_arm_cable_pushdown', name: 'Single-Arm Cable Pushdown', muscle: 'Triceps', note: '' },
+      { id: 'ex_straight_bar_pushdown', name: 'Straight-Bar Triceps Pushdown', muscle: 'Triceps', note: '' },
+      { id: 'ex_skull_crusher', name: 'Skull Crusher (EZ-Bar)', muscle: 'Triceps', note: '' },
+      { id: 'ex_triceps_dips_machine', name: 'Triceps Dip Machine', muscle: 'Triceps', note: '' },
+      { id: 'ex_db_overhead_ext', name: 'Dumbbell Overhead Extension', muscle: 'Triceps', note: '' },
+      { id: 'ex_close_grip_bench', name: 'Close-Grip Bench Press', muscle: 'Triceps', note: '' },
+
+      // Karın
+      { id: 'ex_cable_crunch', name: 'Cable Crunch', muscle: 'Karın', note: '' },
+      { id: 'ex_hanging_leg_raise', name: 'Hanging Leg Raise', muscle: 'Karın', note: '' },
+      { id: 'ex_plank', name: 'Plank', muscle: 'Karın', note: '' },
+      { id: 'ex_ab_wheel', name: 'Ab Wheel Rollout', muscle: 'Karın', note: '' },
+      { id: 'ex_decline_crunch', name: 'Decline Crunch', muscle: 'Karın', note: '' },
+      { id: 'ex_russian_twist', name: 'Russian Twist', muscle: 'Karın', note: '' }
+    ];
+
+    const DEFAULT_ROUTINES = [
+      {
+        id: 'day_mon',
+        name: 'Pazartesi',
+        subtitle: 'Pull 1',
+        weekday: 1,
+        items: [
+          { exerciseId: 'ex_lat_pulldown', sets: 3 },
+          { exerciseId: 'ex_chest_supported_row', sets: 3 },
+          { exerciseId: 'ex_seated_cable_row', sets: 3 },
+          { exerciseId: 'ex_concentration_curl', sets: 3 },
+          { exerciseId: 'ex_hammer_curl', sets: 3 }
+        ]
+      },
+      {
+        id: 'day_tue',
+        name: 'Salı',
+        subtitle: 'Push 1',
+        weekday: 2,
+        items: [
+          { exerciseId: 'ex_incline_chest_press', sets: 3 },
+          { exerciseId: 'ex_pec_deck_fly', sets: 3 },
+          { exerciseId: 'ex_lateral_raise', sets: 3 },
+          { exerciseId: 'ex_overhead_cable_triceps', sets: 3 },
+          { exerciseId: 'ex_rope_triceps_pushdown', sets: 3 }
+        ]
+      },
+      {
+        id: 'day_wed',
+        name: 'Çarşamba',
+        subtitle: 'Bacak & Karın',
+        weekday: 3,
+        items: [
+          { exerciseId: 'ex_leg_press', sets: 3 },
+          { exerciseId: 'ex_hack_squat', sets: 3 },
+          { exerciseId: 'ex_leg_curl', sets: 3 },
+          { exerciseId: 'ex_hip_adductor', sets: 3 },
+          { exerciseId: 'ex_standing_calf_raise', sets: 3 },
+          { exerciseId: 'ex_cable_crunch', sets: 4 }
+        ]
+      },
+      {
+        id: 'day_fri',
+        name: 'Cuma',
+        subtitle: 'Pull 2 & Karın',
+        weekday: 5,
+        items: [
+          { exerciseId: 'ex_close_grip_lat_pulldown', sets: 3 },
+          { exerciseId: 'ex_single_arm_db_row', sets: 3 },
+          { exerciseId: 'ex_reverse_pec_deck_fly', sets: 3 },
+          { exerciseId: 'ex_spider_curl', sets: 3 },
+          { exerciseId: 'ex_cable_curl', sets: 3 },
+          { exerciseId: 'ex_hanging_leg_raise', sets: 3 }
+        ]
+      },
+      {
+        id: 'day_sat',
+        name: 'Cumartesi',
+        subtitle: 'Push 2',
+        weekday: 6,
+        items: [
+          { exerciseId: 'ex_flat_chest_press_machine', sets: 3 },
+          { exerciseId: 'ex_cable_crossover', sets: 3 },
+          { exerciseId: 'ex_cable_lateral_raise', sets: 3 },
+          { exerciseId: 'ex_overhead_cable_triceps', sets: 3 },
+          { exerciseId: 'ex_single_arm_cable_pushdown', sets: 3 }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 2. UYGULAMA DURUMU (STATE) & LOCALSTORAGE YÖNETİMİ
+    // =========================================================================
+    let appData = null;
+    let currentTab = 'workout';
+    let selectedDayId = null;
+    let librarySearch = '';
+    let libraryMuscleFilter = 'Tümü';
+
+    function createInitialData() {
+      return {
+        version: 1,
+        exercises: JSON.parse(JSON.stringify(DEFAULT_EXERCISES)),
+        routines: JSON.parse(JSON.stringify(DEFAULT_ROUTINES)),
+        activeSession: {}, // { [dayId]: { [exerciseId]: [ { weight, reps, done }, ... ] } }
+        history: []        // [ { id, dateISO, dayName, exercises: [ { exerciseId, exerciseName, sets: [{weight, reps}] } ] } ]
+      };
+    }
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          appData = createInitialData();
+          saveData();
+        } else {
+          const parsed = JSON.parse(raw);
+          appData = {
+            version: parsed.version || 1,
+            exercises: Array.isArray(parsed.exercises) ? parsed.exercises : JSON.parse(JSON.stringify(DEFAULT_EXERCISES)),
+            routines: Array.isArray(parsed.routines) ? parsed.routines : JSON.parse(JSON.stringify(DEFAULT_ROUTINES)),
+            activeSession: parsed.activeSession || {},
+            history: Array.isArray(parsed.history) ? parsed.history : []
+          };
+        }
+      } catch (err) {
+        console.error('Veri yüklenirken hata oluştu:', err);
+        appData = createInitialData();
+        saveData();
+      }
+    }
+
+    function saveData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+      } catch (err) {
+        console.error('Veri kaydedilirken hata:', err);
+        showToast('Depolama alanı dolu veya erişilemiyor!', 'error');
+      }
+    }
+
+    function getExerciseById(id) {
+      return appData.exercises.find(e => e.id === id);
+    }
+
+    // Bugünün haftanın gününe göre otomatik gün seçimi
+    function autoSelectDay() {
+      if (!appData.routines.length) {
+        selectedDayId = null;
+        return;
+      }
+      const todayWeekday = new Date().getDay(); // 0=Paz, 1=Pzt, 2=Sal, 3=Çar, 4=Per, 5=Cum, 6=Cmt
+      const exactMatch = appData.routines.find(r => r.weekday === todayWeekday);
+      if (exactMatch) {
+        selectedDayId = exactMatch.id;
+      } else {
+        // Dinlenme günündeyse (Perşembe/Pazar) en yakın sonraki günü veya ilk günü seç
+        const nextDay = appData.routines.find(r => r.weekday && r.weekday > todayWeekday);
+        selectedDayId = nextDay ? nextDay.id : appData.routines[0].id;
+      }
+    }
+
+    // Belirli bir hareketin geçmişteki en son yapılan setlerini getirir
+    function getPreviousSetsForExercise(exerciseId) {
+      for (let i = 0; i < appData.history.length; i++) {
+        const log = appData.history[i];
+        const found = log.exercises.find(e => e.exerciseId === exerciseId);
+        if (found && found.sets && found.sets.length > 0) {
+          return found.sets;
+        }
+      }
+      return [];
+    }
+
+    // Aktif oturumda bir gün ve hareket için set dizisini başlatır veya getirir
+    function ensureActiveSets(dayId, exerciseId, defaultCount) {
+      if (!appData.activeSession[dayId]) {
+        appData.activeSession[dayId] = {};
+      }
+      if (!appData.activeSession[dayId][exerciseId]) {
+        const sets = [];
+        for (let i = 0; i < defaultCount; i++) {
+          sets.push({ weight: '', reps: '', done: false });
+        }
+        appData.activeSession[dayId][exerciseId] = sets;
+      }
+      return appData.activeSession[dayId][exerciseId];
+    }
+
+    // =========================================================================
+    // 3. OTOMATİK 120 SANİYELİK DİNLENME SAYACI (GERÇEK ZAMAN DAMGALI)
+    // =========================================================================
+    let timerState = {
+      active: false,
+      paused: false,
+      totalSeconds: 120,
+      endTime: 0,
+      remainingSeconds: 120,
+      intervalId: null
+    };
+
+    function startRestTimer(seconds = 120) {
+      timerState.active = true;
+      timerState.paused = false;
+      timerState.totalSeconds = seconds;
+      timerState.remainingSeconds = seconds;
+      timerState.endTime = Date.now() + seconds * 1000;
+
+      document.getElementById('restTimerBar').classList.remove('hidden');
+      document.getElementById('timerPauseBtn').textContent = 'Duraklat';
+      updateTimerUI();
+
+      if (timerState.intervalId) clearInterval(timerState.intervalId);
+      timerState.intervalId = setInterval(tickTimer, 250);
+    }
+
+    function toggleQuickTimer() {
+      if (timerState.active) {
+        stopTimer();
+      } else {
+        startRestTimer(120);
+      }
+    }
+
+    function tickTimer() {
+      if (!timerState.active || timerState.paused) return;
+      const diff = Math.ceil((timerState.endTime - Date.now()) / 1000);
+      if (diff <= 0) {
+        timerState.remainingSeconds = 0;
+        updateTimerUI();
+        clearInterval(timerState.intervalId);
+        timerState.intervalId = null;
+        timerState.active = false;
+        playTimerDoneSound();
+        if (navigator.vibrate) {
+          try { navigator.vibrate([200, 100, 200]); } catch (e) {}
+        }
+        showToast('Dinlenme süresi doldu! Yeni sete hazırsın.', 'success');
+        setTimeout(() => {
+          if (!timerState.active) {
+            document.getElementById('restTimerBar').classList.add('hidden');
+          }
+        }, 3000);
+      } else {
+        timerState.remainingSeconds = diff;
+        updateTimerUI();
+      }
+    }
+
+    function adjustTimer(delta) {
+      if (!timerState.active) return;
+      if (timerState.paused) {
+        timerState.remainingSeconds = Math.max(5, timerState.remainingSeconds + delta);
+      } else {
+        timerState.endTime = Math.max(Date.now() + 5000, timerState.endTime + delta * 1000);
+        timerState.remainingSeconds = Math.ceil((timerState.endTime - Date.now()) / 1000);
+      }
+      if (timerState.remainingSeconds > timerState.totalSeconds) {
+        timerState.totalSeconds = timerState.remainingSeconds;
+      }
+      updateTimerUI();
+    }
+
+    function togglePauseTimer() {
+      if (!timerState.active) return;
+      if (timerState.paused) {
+        timerState.paused = false;
+        timerState.endTime = Date.now() + timerState.remainingSeconds * 1000;
+        document.getElementById('timerPauseBtn').textContent = 'Duraklat';
+      } else {
+        timerState.paused = true;
+        timerState.remainingSeconds = Math.max(0, Math.ceil((timerState.endTime - Date.now()) / 1000));
+        document.getElementById('timerPauseBtn').textContent = 'Devam';
+      }
+      updateTimerUI();
+    }
+
+    function stopTimer() {
+      timerState.active = false;
+      timerState.paused = false;
+      if (timerState.intervalId) {
+        clearInterval(timerState.intervalId);
+        timerState.intervalId = null;
+      }
+      document.getElementById('restTimerBar').classList.add('hidden');
+    }
+
+    function updateTimerUI() {
+      const mins = Math.floor(timerState.remainingSeconds / 60);
+      const secs = timerState.remainingSeconds % 60;
+      const formatted = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+      document.getElementById('timerDisplay').textContent = formatted;
+      const pct = Math.min(100, Math.max(0, (timerState.remainingSeconds / timerState.totalSeconds) * 100));
+      document.getElementById('timerProgressBar').style.width = `${pct}%`;
+    }
+
+    // Web Audio API ile harici dosya gerektirmeyen nazik uyarı sesi
+    function playTimerDoneSound() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        [523.25, 659.25, 783.99].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.12);
+          gain.gain.setValueAtTime(0.15, now + idx * 0.12);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.12 + 0.35);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.12);
+          osc.stop(now + idx * 0.12 + 0.36);
+        });
+      } catch (e) {
+        // Ses çalma engellenirse sessizce devam et
+      }
+    }
+
+    // =========================================================================
+    // 4. NAVİGASYON & ANA RENDER MOTORU
+    // =========================================================================
+    function switchTab(tab) {
+      currentTab = tab;
+      updateNavUI();
+      render();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+
+    function updateNavUI() {
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isTarget = btn.dataset.tab === currentTab;
+        if (isTarget) {
+          btn.classList.add('text-emerald-400', 'bg-emerald-500/10');
+          btn.classList.remove('text-slate-400');
+        } else {
+          btn.classList.remove('text-emerald-400', 'bg-emerald-500/10');
+          btn.classList.add('text-slate-400');
+        }
+      });
+
+      const subtitles = {
+        workout: 'Aktif Antrenman',
+        program: 'Program Oluşturucu',
+        library: 'Egzersiz Kütüphanesi',
+        backup: 'Geçmiş & Yedekleme'
+      };
+      document.getElementById('headerSubtitle').textContent = subtitles[currentTab] || 'Antrenman Takip';
+    }
+
+    function render() {
+      const main = document.getElementById('mainContent');
+      if (currentTab === 'workout') renderWorkoutTab(main);
+      else if (currentTab === 'program') renderProgramTab(main);
+      else if (currentTab === 'library') renderLibraryTab(main);
+      else if (currentTab === 'backup') renderBackupTab(main);
+    }
+
+    // =========================================================================
+    // 5. SEKME 1: ANTRENMAN EKRANI (WORKOUT)
+    // =========================================================================
+    function renderWorkoutTab(container) {
+      if (!appData.routines.length) {
+        container.innerHTML = `
+          <div class="bg-card border border-slate-800 rounded-2xl p-8 text-center mt-6">
+            <p class="text-slate-300 font-semibold mb-2">Henüz bir antrenman günü yok.</p>
+            <p class="text-sm text-slate-400 mb-5">Program sekmesinden yeni bir gün oluşturabilirsin.</p>
+            <button onclick="switchTab('program')" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white font-semibold text-sm">Program Oluştur</button>
+          </div>`;
+        return;
+      }
+
+      if (!selectedDayId || !appData.routines.some(r => r.id === selectedDayId)) {
+        selectedDayId = appData.routines[0].id;
+      }
+
+      const activeDay = appData.routines.find(r => r.id === selectedDayId);
+
+      // Gün Seçici Şerit
+      let dayPillsHtml = `
+        <div class="flex gap-2 overflow-x-auto no-scrollbar pb-2 -mx-1 px-1 mb-4">
+          ${appData.routines.map(day => {
+            const isSelected = day.id === selectedDayId;
+            return `
+              <button onclick="selectWorkoutDay('${day.id}')" class="shrink-0 px-4 py-2.5 rounded-2xl border text-left transition active:scale-95 ${
+                isSelected
+                  ? 'bg-emerald-500 text-slate-950 border-emerald-400 shadow-lg shadow-emerald-500/20'
+                  : 'bg-card text-slate-300 border-slate-800 hover:border-slate-700'
+              }">
+                <div class="text-sm font-bold leading-tight">${escapeHtml(day.name)}</div>
+                <div class="text-[11px] font-medium ${isSelected ? 'text-slate-900/80' : 'text-slate-500'}">${escapeHtml(day.subtitle || day.items.length + ' Hareket')}</div>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      `;
+
+      // Hareket Kartları
+      let cardsHtml = '';
+      if (!activeDay.items.length) {
+        cardsHtml = `
+          <div class="bg-card border border-slate-800 rounded-2xl p-6 text-center text-slate-400 text-sm">
+            Bu güne henüz hareket eklenmemiş. <strong>Program</strong> sekmesinden hareket ekleyebilirsin.
+          </div>`;
+      } else {
+        cardsHtml = activeDay.items.map(item => {
+          const ex = getExerciseById(item.exerciseId);
+          if (!ex) return '';
+
+          const sets = ensureActiveSets(activeDay.id, ex.id, item.sets || 3);
+          const prevSets = getPreviousSetsForExercise(ex.id);
+          const doneCount = sets.filter(s => s.done).length;
+          const allDone = sets.length > 0 && doneCount === sets.length;
+
+          const setRowsHtml = sets.map((s, idx) => {
+            const prev = prevSets[idx];
+            const prevText = prev ? `${prev.weight || 0}×${prev.reps || 0}` : '—';
+            const weightPlaceholder = prev && prev.weight !== '' ? prev.weight : 'kg';
+            const repsPlaceholder = prev && prev.reps !== '' ? prev.reps : 'tk';
+
+            return `
+              <div class="grid grid-cols-[28px_1fr_76px_68px_42px_24px] items-center gap-1.5 py-1.5 px-1.5 rounded-xl transition ${s.done ? 'bg-emerald-500/10' : ''}">
+                <div class="text-xs font-bold text-center ${s.done ? 'text-emerald-400' : 'text-slate-400'}">${idx + 1}</div>
+                <div class="text-xs font-medium text-slate-400 truncate pl-1">${prevText}</div>
+                <input
+                  type="text"
+                  inputmode="decimal"
+                  value="${escapeHtml(s.weight)}"
+                  placeholder="${escapeHtml(weightPlaceholder)}"
+                  oninput="updateSetValue('${activeDay.id}', '${ex.id}', ${idx}, 'weight', this.value)"
+                  class="w-full bg-slate-950/80 border ${s.done ? 'border-emerald-500/40 text-emerald-200' : 'border-slate-700/80 text-white'} rounded-xl py-2 px-2 text-center text-sm font-semibold focus:outline-none focus:border-indigo-500 placeholder:text-slate-600"
+                />
+                <input
+                  type="text"
+                  inputmode="numeric"
+                  value="${escapeHtml(s.reps)}"
+                  placeholder="${escapeHtml(repsPlaceholder)}"
+                  oninput="updateSetValue('${activeDay.id}', '${ex.id}', ${idx}, 'reps', this.value)"
+                  class="w-full bg-slate-950/80 border ${s.done ? 'border-emerald-500/40 text-emerald-200' : 'border-slate-700/80 text-white'} rounded-xl py-2 px-2 text-center text-sm font-semibold focus:outline-none focus:border-indigo-500 placeholder:text-slate-600"
+                />
+                <button
+                  onclick="toggleSetDone('${activeDay.id}', '${ex.id}', ${idx})"
+                  class="h-10 w-10 mx-auto rounded-xl flex items-center justify-center transition active:scale-90 ${
+                    s.done
+                      ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/25'
+                      : 'bg-slate-800 text-slate-400 hover:bg-slate-700'
+                  }"
+                  aria-label="Seti Tamamla"
+                >
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                  </svg>
+                </button>
+                <button
+                  onclick="removeSet('${activeDay.id}', '${ex.id}', ${idx})"
+                  class="text-slate-600 hover:text-rose-400 flex items-center justify-center p-1 transition"
+                  aria-label="Seti Sil"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+            `;
+          }).join('');
+
+          return `
+            <div class="bg-card border ${allDone ? 'border-emerald-500/40' : 'border-slate-800/90'} rounded-2xl p-4 mb-4 shadow-lg shadow-black/20">
+              <!-- Kart Üst Bilgi -->
+              <div class="flex items-start justify-between gap-2 mb-3">
+                <div>
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <h2 class="text-base font-bold text-white leading-snug">${escapeHtml(ex.name)}</h2>
+                  </div>
+                  <div class="flex items-center gap-2 mt-1">
+                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-800 text-slate-300">${escapeHtml(ex.muscle)}</span>
+                    <span class="text-xs font-bold ${allDone ? 'text-emerald-400' : 'text-slate-400'}">${doneCount} / ${sets.length} Set</span>
+                  </div>
+                </div>
+                <button onclick="openExerciseHistoryModal('${ex.id}')" class="p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 transition active:scale-95" title="Hareket Geçmişi">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                </button>
+              </div>
+
+              <!-- Tablo Başlıkları -->
+              <div class="grid grid-cols-[28px_1fr_76px_68px_42px_24px] gap-1.5 px-1.5 pb-1.5 text-[11px] font-semibold text-slate-500 uppercase tracking-wider border-b border-slate-800/80 mb-1.5">
+                <div class="text-center">Set</div>
+                <div class="pl-1">Önceki</div>
+                <div class="text-center">Ağırlık</div>
+                <div class="text-center">Tekrar</div>
+                <div class="text-center">✓</div>
+                <div></div>
+              </div>
+
+              <!-- Set Satırları -->
+              <div class="space-y-1">
+                ${setRowsHtml}
+              </div>
+
+              <!-- Set Ekle Butonu -->
+              <button onclick="addSet('${activeDay.id}', '${ex.id}')" class="mt-2.5 w-full py-2 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-dashed border-slate-700 text-xs font-semibold text-slate-300 transition active:scale-[0.99]">
+                + Set Ekle
+              </button>
+
+              <!-- Kalıcı Hareket Notu -->
+              <div class="mt-3 pt-3 border-t border-slate-800/80">
+                <div class="flex items-center gap-2 bg-slate-950/60 border border-slate-800/90 rounded-xl px-3 py-2 focus-within:border-indigo-500/70 transition">
+                  <span class="text-sm select-none">📝</span>
+                  <input
+                    type="text"
+                    value="${escapeHtml(ex.note || '')}"
+                    placeholder="Makine ayarı, tutuş veya not..."
+                    oninput="updateExerciseNote('${ex.id}', this.value)"
+                    class="w-full bg-transparent text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Antrenmanı Bitir Butonu
+      const finishBtnHtml = activeDay.items.length ? `
+        <div class="mt-6 mb-4">
+          <button onclick="confirmFinishWorkout('${activeDay.id}')" class="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-extrabold text-base shadow-xl shadow-emerald-500/20 active:scale-[0.98] transition flex items-center justify-center gap-2">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span>Antrenmanı Bitir & Kaydet</span>
+          </button>
+        </div>
+      ` : '';
+
+      container.innerHTML = dayPillsHtml + cardsHtml + finishBtnHtml;
+    }
+
+    // Antrenman Etkileşimleri
+    function selectWorkoutDay(dayId) {
+      selectedDayId = dayId;
+      render();
+    }
+
+    function updateSetValue(dayId, exId, setIdx, field, val) {
+      const sets = appData.activeSession[dayId]?.[exId];
+      if (!sets || !sets[setIdx]) return;
+      sets[setIdx][field] = val.replace(',', '.');
+      saveData();
+    }
+
+    function toggleSetDone(dayId, exId, setIdx) {
+      const sets = appData.activeSession[dayId]?.[exId];
+      if (!sets || !sets[setIdx]) return;
+      const target = sets[setIdx];
+      const nextDone = !target.done;
+
+      // Akıllı otomatik doldurma: kullanıcı boş bıraktıysa önceki antrenman değerini kilitle
+      if (nextDone) {
+        const prevSets = getPreviousSetsForExercise(exId);
+        const prev = prevSets[setIdx];
+        if (prev) {
+          if (target.weight === '' && prev.weight !== '') target.weight = String(prev.weight);
+          if (target.reps === '' && prev.reps !== '') target.reps = String(prev.reps);
+        }
+        // 120 saniyelik dinlenme sayacını otomatik başlat
+        startRestTimer(120);
+      }
+
+      target.done = nextDone;
+      saveData();
+      render();
+    }
+
+    function addSet(dayId, exId) {
+      const sets = appData.activeSession[dayId]?.[exId];
+      if (!sets) return;
+      const last = sets[sets.length - 1];
+      sets.push({
+        weight: last ? last.weight : '',
+        reps: last ? last.reps : '',
+        done: false
+      });
+      saveData();
+      render();
+    }
+
+    function removeSet(dayId, exId, setIdx) {
+      const sets = appData.activeSession[dayId]?.[exId];
+      if (!sets || sets.length <= 1) {
+        showToast('En az 1 set bulunmalıdır.', 'info');
+        return;
+      }
+      sets.splice(setIdx, 1);
+      saveData();
+      render();
+    }
+
+    function updateExerciseNote(exId, noteText) {
+      const ex = getExerciseById(exId);
+      if (!ex) return;
+      ex.note = noteText;
+      saveData();
+    }
+
+    function confirmFinishWorkout(dayId) {
+      const day = appData.routines.find(r => r.id === dayId);
+      if (!day) return;
+
+      const daySession = appData.activeSession[dayId] || {};
+      let completedSetsCount = 0;
+      const loggedExercises = [];
+
+      day.items.forEach(item => {
+        const ex = getExerciseById(item.exerciseId);
+        if (!ex) return;
+        const sets = daySession[ex.id] || [];
+        const checkedSets = sets
+          .filter(s => s.done)
+          .map(s => ({ weight: s.weight || '0', reps: s.reps || '0' }));
+
+        if (checkedSets.length > 0) {
+          completedSetsCount += checkedSets.length;
+          loggedExercises.push({
+            exerciseId: ex.id,
+            exerciseName: ex.name,
+            sets: checkedSets
+          });
+        }
+      });
+
+      if (completedSetsCount === 0) {
+        showToast('Kaydetmek için en az 1 seti tamamla (✓) olarak işaretle.', 'info');
+        return;
+      }
+
+      openConfirmModal(
+        'Antrenmanı Kaydet',
+        `${day.name} gününden toplam <strong>${completedSetsCount} set</strong> geçmişe kaydedilecek ve işaretler gelecek hafta için sıfırlanacak. Onaylıyor musun?`,
+        'Kaydet & Bitir',
+        'bg-emerald-500 text-slate-950',
+        () => {
+          const newLog = {
+            id: 'log_' + Date.now(),
+            dateISO: new Date().toISOString(),
+            dayName: day.name,
+            exercises: loggedExercises
+          };
+          appData.history.unshift(newLog);
+          // Aktif oturumu sıfırla
+          delete appData.activeSession[dayId];
+          stopTimer();
+          saveData();
+          render();
+          showToast(`Harika iş! ${completedSetsCount} set başarıyla kaydedildi.`, 'success');
+        }
+      );
+    }
+
+    // =========================================================================
+    // 6. SEKME 2: PROGRAM OLUŞTURUCU (ROUTINE BUILDER)
+    // =========================================================================
+    function renderProgramTab(container) {
+      let html = `
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h2 class="text-lg font-bold text-white">Antrenman Programın</h2>
+            <p class="text-xs text-slate-400">Gün ekle, hareketleri değiştir veya set sayılarını ayarla.</p>
+          </div>
+          <button onclick="openAddDayModal()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-lg shadow-indigo-500/20 active:scale-95 transition">
+            + Gün Ekle
+          </button>
+        </div>
+      `;
+
+      if (!appData.routines.length) {
+        html += `<div class="bg-card border border-slate-800 rounded-2xl p-6 text-center text-sm text-slate-400">Henüz gün eklenmemiş.</div>`;
+      } else {
+        html += appData.routines.map(day => {
+          const itemsHtml = day.items.map((item, idx) => {
+            const ex = getExerciseById(item.exerciseId);
+            if (!ex) return '';
+            return `
+              <div class="flex items-center justify-between gap-2 py-2.5 px-3 bg-slate-950/60 border border-slate-800/80 rounded-xl">
+                <div class="min-w-0 flex-1">
+                  <div class="text-sm font-semibold text-slate-100 truncate">${escapeHtml(ex.name)}</div>
+                  <div class="text-[11px] text-slate-500">${escapeHtml(ex.muscle)}</div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <!-- Set Sayısı -->
+                  <div class="flex items-center bg-slate-900 border border-slate-700/80 rounded-lg">
+                    <button onclick="changeRoutineSetCount('${day.id}', ${idx}, -1)" class="px-2 py-1 text-slate-300 hover:text-white font-bold text-xs">-</button>
+                    <span class="px-1.5 text-xs font-bold text-emerald-400">${item.sets}s</span>
+                    <button onclick="changeRoutineSetCount('${day.id}', ${idx}, 1)" class="px-2 py-1 text-slate-300 hover:text-white font-bold text-xs">+</button>
+                  </div>
+                  <!-- Sıralama -->
+                  <button onclick="moveRoutineExercise('${day.id}', ${idx}, -1)" class="p-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white ${idx === 0 ? 'opacity-30 pointer-events-none' : ''}">↑</button>
+                  <button onclick="moveRoutineExercise('${day.id}', ${idx}, 1)" class="p-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white ${idx === day.items.length - 1 ? 'opacity-30 pointer-events-none' : ''}">↓</button>
+                  <!-- Sil -->
+                  <button onclick="removeExerciseFromDay('${day.id}', ${idx})" class="p-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-rose-400">×</button>
+                </div>
+              </div>
+            `;
+          }).join('');
+
+          return `
+            <div class="bg-card border border-slate-800 rounded-2xl p-4 mb-4">
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <div>
+                  <h3 class="text-base font-bold text-white">${escapeHtml(day.name)}</h3>
+                  <p class="text-xs text-slate-400">${escapeHtml(day.subtitle || '')}</p>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button onclick="openEditDayModal('${day.id}')" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300">Düzenle</button>
+                  <button onclick="confirmDeleteDay('${day.id}')" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-rose-500/20 text-xs font-semibold text-rose-400">Sil</button>
+                </div>
+              </div>
+
+              <div class="space-y-2 mb-3">
+                ${itemsHtml || '<div class="text-xs text-slate-500 text-center py-2">Hareket yok</div>'}
+              </div>
+
+              <button onclick="openExercisePickerModal('${day.id}')" class="w-full py-2.5 rounded-xl bg-indigo-600/15 hover:bg-indigo-600/25 border border-indigo-500/30 text-indigo-300 text-xs font-bold transition">
+                + Kütüphaneden Hareket Ekle
+              </button>
+            </div>
+          `;
+        }).join('');
+      }
+
+      container.innerHTML = html;
+    }
+
+    function changeRoutineSetCount(dayId, itemIdx, delta) {
+      const day = appData.routines.find(r => r.id === dayId);
+      if (!day || !day.items[itemIdx]) return;
+      day.items[itemIdx].sets = Math.max(1, Math.min(10, (day.items[itemIdx].sets || 3) + delta));
+      // Aktif oturumdaki bu hareketi yeni set sayısına göre temizle
+      if (appData.activeSession[dayId]) {
+        delete appData.activeSession[dayId][day.items[itemIdx].exerciseId];
+      }
+      saveData();
+      render();
+    }
+
+    function moveRoutineExercise(dayId, idx, dir) {
+      const day = appData.routines.find(r => r.id === dayId);
+      if (!day) return;
+      const targetIdx = idx + dir;
+      if (targetIdx < 0 || targetIdx >= day.items.length) return;
+      const temp = day.items[idx];
+      day.items[idx] = day.items[targetIdx];
+      day.items[targetIdx] = temp;
+      saveData();
+      render();
+    }
+
+    function removeExerciseFromDay(dayId, idx) {
+      const day = appData.routines.find(r => r.id === dayId);
+      if (!day) return;
+      day.items.splice(idx, 1);
+      saveData();
+      render();
+    }
+
+    function openAddDayModal() {
+      openModal(`
+        <div class="p-5">
+          <h3 class="text-lg font-bold text-white mb-4">Yeni Antrenman Günü Ekle</h3>
+          <div class="space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-400 mb-1">Gün Adı</label>
+              <input id="newDayName" type="text" placeholder="Örn: Perşembe veya Upper Body" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-400 mb-1">Alt Başlık (Opsiyonel)</label>
+              <input id="newDaySub" type="text" placeholder="Örn: Göğüs & Sırt" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500" />
+            </div>
+          </div>
+          <div class="flex gap-2 mt-5">
+            <button onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-sm font-semibold">İptal</button>
+            <button onclick="saveNewDay()" class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-bold">Ekle</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function saveNewDay() {
+      const name = document.getElementById('newDayName').value.trim();
+      const subtitle = document.getElementById('newDaySub').value.trim();
+      if (!name) {
+        showToast('Lütfen bir gün adı gir.', 'info');
+        return;
+      }
+      appData.routines.push({
+        id: 'day_' + Date.now(),
+        name,
+        subtitle,
+        weekday: null,
+        items: []
+      });
+      saveData();
+      closeModal();
+      render();
+      showToast(`${name} eklendi.`, 'success');
+    }
+
+    function openEditDayModal(dayId) {
+      const day = appData.routines.find(r => r.id === dayId);
+      if (!day) return;
+      openModal(`
+        <div class="p-5">
+          <h3 class="text-lg font-bold text-white mb-4">Günü Düzenle</h3>
+          <div class="space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-400 mb-1">Gün Adı</label>
+              <input id="editDayName" type="text" value="${escapeHtml(day.name)}" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-400 mb-1">Alt Başlık</label>
+              <input id="editDaySub" type="text" value="${escapeHtml(day.subtitle || '')}" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500" />
+            </div>
+          </div>
+          <div class="flex gap-2 mt-5">
+            <button onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-sm font-semibold">İptal</button>
+            <button onclick="saveEditedDay('${day.id}')" class="flex-1 py-2.5 rounded-xl bg-emerald-500 text-slate-950 text-sm font-bold">Kaydet</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function saveEditedDay(dayId) {
+      const day = appData.routines.find(r => r.id === dayId);
+      if (!day) return;
+      const name = document.getElementById('editDayName').value.trim();
+      if (!name) return;
+      day.name = name;
+      day.subtitle = document.getElementById('editDaySub').value.trim();
+      saveData();
+      closeModal();
+      render();
+    }
+
+    function confirmDeleteDay(dayId) {
+      const day = appData.routines.find(r => r.id === dayId);
+      if (!day) return;
+      openConfirmModal(
+        'Günü Sil',
+        `<strong>${escapeHtml(day.name)}</strong> gününü programdan silmek istediğine emin misin? (Geçmiş antrenman kayıtların silinmez.)`,
+        'Sil',
+        'bg-rose-600 text-white',
+        () => {
+          appData.routines = appData.routines.filter(r => r.id !== dayId);
+          if (selectedDayId === dayId) selectedDayId = appData.routines[0]?.id || null;
+          saveData();
+          render();
+          showToast('Gün silindi.', 'info');
+        }
+      );
+    }
+
+    // Kütüphaneden Hareket Seçici Modalı
+    let pickerDayId = null;
+    let pickerSearch = '';
+    let pickerMuscle = 'Tümü';
+
+    function openExercisePickerModal(dayId) {
+      pickerDayId = dayId;
+      pickerSearch = '';
+      pickerMuscle = 'Tümü';
+      renderPickerModal();
+    }
+
+    function renderPickerModal() {
+      const filtered = appData.exercises.filter(ex => {
+        const matchMuscle = pickerMuscle === 'Tümü' || ex.muscle === pickerMuscle;
+        const matchSearch = ex.name.toLowerCase().includes(pickerSearch.toLowerCase());
+        return matchMuscle && matchSearch;
+      });
+
+      openModal(`
+        <div class="p-4 border-b border-slate-800 flex items-center justify-between">
+          <h3 class="text-base font-bold text-white">Hareket Seç</h3>
+          <button onclick="closeModal()" class="p-1.5 rounded-lg bg-slate-800 text-slate-400">✕</button>
+        </div>
+        <div class="p-3 border-b border-slate-800 space-y-2.5">
+          <input
+            type="text"
+            value="${escapeHtml(pickerSearch)}"
+            placeholder="Hareket ara..."
+            oninput="pickerSearch = this.value; renderPickerModal()"
+            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-indigo-500"
+          />
+          <div class="flex gap-1.5 overflow-x-auto no-scrollbar">
+            ${['Tümü', ...MUSCLE_GROUPS].map(m => `
+              <button onclick="pickerMuscle='${m}'; renderPickerModal()" class="shrink-0 px-3 py-1 rounded-lg text-xs font-semibold ${
+                pickerMuscle === m ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-300'
+              }">${m}</button>
+            `).join('')}
+          </div>
+        </div>
+        <div class="overflow-y-auto p-3 space-y-1.5 flex-1">
+          ${filtered.map(ex => `
+            <button onclick="addExerciseToDay('${pickerDayId}', '${ex.id}')" class="w-full text-left p-3 rounded-xl bg-slate-950/70 hover:bg-slate-800 border border-slate-800/80 flex items-center justify-between transition">
+              <div>
+                <div class="text-sm font-semibold text-white">${escapeHtml(ex.name)}</div>
+                <div class="text-[11px] text-slate-400">${escapeHtml(ex.muscle)}</div>
+              </div>
+              <span class="text-xs font-bold text-emerald-400">+ Ekle</span>
+            </button>
+          `).join('') || '<div class="text-center text-xs text-slate-500 py-6">Sonuç bulunamadı.</div>'}
+        </div>
+      `);
+    }
+
+    function addExerciseToDay(dayId, exId) {
+      const day = appData.routines.find(r => r.id === dayId);
+      if (!day) return;
+      day.items.push({ exerciseId: exId, sets: 3 });
+      saveData();
+      closeModal();
+      render();
+      showToast('Hareket programa eklendi.', 'success');
+    }
+
+    // =========================================================================
+    // 7. SEKME 3: EGZERSİZ KÜTÜPHANESİ (LIBRARY)
+    // =========================================================================
+    function renderLibraryTab(container) {
+      const filtered = appData.exercises.filter(ex => {
+        const matchMuscle = libraryMuscleFilter === 'Tümü' || ex.muscle === libraryMuscleFilter;
+        const matchSearch = ex.name.toLowerCase().includes(librarySearch.toLowerCase());
+        return matchMuscle && matchSearch;
+      });
+
+      container.innerHTML = `
+        <!-- Özel Hareket Ekleme Formu -->
+        <div class="bg-card border border-slate-800 rounded-2xl p-4 mb-5">
+          <h2 class="text-sm font-bold text-white mb-3">+ Özel Hareket Ekle</h2>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="customExName" type="text" placeholder="Örn: Pin-Loaded Chest Press" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+            <select id="customExMuscle" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500">
+              ${MUSCLE_GROUPS.map(m => `<option value="${m}">${m}</option>`).join('')}
+            </select>
+            <button onclick="addCustomExercise()" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm active:scale-95 transition">Ekle</button>
+          </div>
+        </div>
+
+        <!-- Arama ve Filtre -->
+        <div class="space-y-3 mb-4">
+          <input
+            type="text"
+            value="${escapeHtml(librarySearch)}"
+            placeholder="Kütüphanede ara (${appData.exercises.length} hareket)..."
+            oninput="librarySearch = this.value; render()"
+            class="w-full bg-card border border-slate-800 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:border-indigo-500"
+          />
+          <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
+            ${['Tümü', ...MUSCLE_GROUPS].map(m => `
+              <button onclick="libraryMuscleFilter='${m}'; render()" class="shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition ${
+                libraryMuscleFilter === m
+                  ? 'bg-indigo-600 text-white'
+                  : 'bg-card border border-slate-800 text-slate-400'
+              }">${m}</button>
+            `).join('')}
+          </div>
+        </div>
+
+        <!-- Hareket Listesi -->
+        <div class="space-y-2">
+          ${filtered.map(ex => `
+            <div class="bg-card border border-slate-800/90 rounded-2xl p-3.5 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-sm font-semibold text-white truncate">${escapeHtml(ex.name)}</div>
+                <div class="flex items-center gap-2 mt-0.5">
+                  <span class="text-[11px] font-medium text-emerald-400">${escapeHtml(ex.muscle)}</span>
+                  ${ex.note ? `<span class="text-[11px] text-slate-500 truncate">• 📝 ${escapeHtml(ex.note)}</span>` : ''}
+                </div>
+              </div>
+              <button onclick="openExerciseHistoryModal('${ex.id}')" class="shrink-0 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300">
+                Geçmiş
+              </button>
+            </div>
+          `).join('') || '<div class="text-center text-sm text-slate-500 py-8">Eşleşen hareket bulunamadı.</div>'}
+        </div>
+      `;
+    }
+
+    function addCustomExercise() {
+      const nameInput = document.getElementById('customExName');
+      const muscleInput = document.getElementById('customExMuscle');
+      const name = nameInput.value.trim();
+      if (!name) {
+        showToast('Lütfen hareket adını yaz.', 'info');
+        return;
+      }
+      appData.exercises.unshift({
+        id: 'ex_custom_' + Date.now(),
+        name,
+        muscle: muscleInput.value,
+        note: ''
+      });
+      saveData();
+      render();
+      showToast(`"${name}" kütüphaneye eklendi.`, 'success');
+    }
+
+    // =========================================================================
+    // 8. SEKME 4: GEÇMİŞ & YEDEKLEME (HISTORY & BACKUP)
+    // =========================================================================
+    function renderBackupTab(container) {
+      const historyHtml = appData.history.length
+        ? appData.history.slice(0, 30).map(log => {
+            const dateStr = formatDateTR(log.dateISO);
+            const exSummary = log.exercises.map(ex => {
+              const setsText = ex.sets.map(s => `${s.weight}×${s.reps}`).join(', ');
+              return `
+                <div class="flex items-baseline justify-between gap-2 text-xs py-1 border-b border-slate-800/60 last:border-0">
+                  <span class="font-medium text-slate-200 truncate">${escapeHtml(ex.exerciseName)}</span>
+                  <span class="text-slate-400 shrink-0 font-mono text-[11px]">${escapeHtml(setsText)}</span>
+                </div>
+              `;
+            }).join('');
+
+            return `
+              <div class="bg-card border border-slate-800 rounded-2xl p-4 mb-3">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-sm font-bold text-emerald-400">${escapeHtml(log.dayName)}</span>
+                  <span class="text-xs text-slate-400">${dateStr}</span>
+                </div>
+                <div>${exSummary}</div>
+              </div>
+            `;
+          }).join('')
+        : `<div class="bg-card border border-slate-800 rounded-2xl p-6 text-center text-sm text-slate-400">Henüz tamamlanmış bir antrenman kaydı yok.</div>`;
+
+      container.innerHTML = `
+        <!-- Yedekleme & Dışa Aktarma Kartı -->
+        <div class="bg-card border border-slate-800 rounded-2xl p-4 mb-6">
+          <h2 class="text-base font-bold text-white mb-1">Veri Yedekleme & Excel</h2>
+          <p class="text-xs text-slate-400 mb-4">Tüm verilerin telefonunun yerel hafızasında saklanır. İstediğin zaman yedek alabilir veya Excel (CSV) olarak indirebilirsin.</p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-3">
+            <button onclick="exportJsonBackup()" class="py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition active:scale-95">
+              ⬇ JSON Yedeği İndir
+            </button>
+            <button onclick="document.getElementById('jsonFileInput').click()" class="py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold transition active:scale-95">
+              ⬆ JSON Yedeği Yükle
+            </button>
+          </div>
+
+          <button onclick="exportCsvHistory()" class="w-full py-3 px-4 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-bold transition active:scale-95 mb-4">
+            📊 Geçmişi Excel (CSV) Olarak İndir
+          </button>
+
+          <div class="pt-3 border-t border-slate-800 flex justify-between items-center">
+            <span class="text-[11px] text-slate-500">Şema Sürümü: v${appData.version}</span>
+            <button onclick="confirmResetDefaults()" class="text-xs font-semibold text-rose-400 hover:text-rose-300">
+              Varsayılan Programa Sıfırla
+            </button>
+          </div>
+        </div>
+
+        <!-- Son Antrenmanlar -->
+        <h2 class="text-base font-bold text-white mb-3">Tamamlanan Antrenmanlar (${appData.history.length})</h2>
+        ${historyHtml}
+      `;
+    }
+
+    // JSON İndir
+    function exportJsonBackup() {
+      try {
+        const blob = new Blob([JSON.stringify(appData, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const dateTag = new Date().toISOString().slice(0, 10);
+        a.href = url;
+        a.download = `gymlog-yedek-${dateTag}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('JSON yedeği indirildi.', 'success');
+      } catch (e) {
+        showToast('Yedek indirilirken hata oluştu.', 'error');
+      }
+    }
+
+    // JSON Yükle
+    function handleJsonImport(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!parsed.exercises || !parsed.routines) {
+            throw new Error('Geçersiz yedek dosyası');
+          }
+          appData = {
+            version: parsed.version || 1,
+            exercises: parsed.exercises,
+            routines: parsed.routines,
+            activeSession: parsed.activeSession || {},
+            history: parsed.history || []
+          };
+          saveData();
+          autoSelectDay();
+          render();
+          showToast('Yedek başarıyla geri yüklendi!', 'success');
+        } catch (err) {
+          showToast('Geçersiz JSON dosyası!', 'error');
+        }
+        event.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    // CSV (Excel) İndir (Türkçe karakterler için UTF-8 BOM ile)
+    function exportCsvHistory() {
+      if (!appData.history.length) {
+        showToast('Dışa aktarılacak geçmiş kaydı henüz yok.', 'info');
+        return;
+      }
+      const rows = [['Tarih', 'Gün', 'Hareket', 'Set', 'Ağırlık (kg)', 'Tekrar']];
+      appData.history.forEach(log => {
+        const dateStr = formatDateTR(log.dateISO);
+        log.exercises.forEach(ex => {
+          ex.sets.forEach((s, idx) => {
+            rows.push([
+              dateStr,
+              log.dayName,
+              ex.exerciseName,
+              idx + 1,
+              s.weight,
+              s.reps
+            ]);
+          });
+        });
+      });
+
+      const csvContent = '\uFEFF' + rows.map(r => r.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(';')).join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `gymlog-gecmis-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Excel (CSV) dosyası indirildi.', 'success');
+    }
+
+    function confirmResetDefaults() {
+      openConfirmModal(
+        'Varsayılan Programa Sıfırla',
+        'Tüm özel program değişiklikleri ve kütüphane varsayılan 5 günlük programa dönecek. (Geçmiş antrenman kayıtların korunur.) Devam etmek istiyor musun?',
+        'Sıfırla',
+        'bg-rose-600 text-white',
+        () => {
+          const preservedHistory = appData.history;
+          appData = createInitialData();
+          appData.history = preservedHistory;
+          saveData();
+          autoSelectDay();
+          render();
+          showToast('Varsayılan 5 günlük program geri yüklendi.', 'success');
+        }
+      );
+    }
+
+    // =========================================================================
+    // 9. HAREKET GEÇMİŞİ MODALI & YARDIMCI BİLEŞENLER
+    // =========================================================================
+    function openExerciseHistoryModal(exId) {
+      const ex = getExerciseById(exId);
+      if (!ex) return;
+
+      const records = [];
+      appData.history.forEach(log => {
+        const found = log.exercises.find(e => e.exerciseId === exId);
+        if (found) {
+          records.push({
+            date: formatDateTR(log.dateISO),
+            sets: found.sets
+          });
+        }
+      });
+
+      const listHtml = records.length
+        ? records.map(rec => `
+            <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3">
+              <div class="text-xs font-bold text-emerald-400 mb-1.5">${rec.date}</div>
+              <div class="flex flex-wrap gap-1.5">
+                ${rec.sets.map((s, i) => `
+                  <span class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-xs font-mono text-slate-200">
+                    S${i + 1}: <strong>${escapeHtml(s.weight)}</strong>kg × <strong>${escapeHtml(s.reps)}</strong>
+                  </span>
+                `).join('')}
+              </div>
+            </div>
+          `).join('')
+        : `<div class="text-center text-sm text-slate-500 py-8">Bu hareket için henüz geçmiş kaydı yok.</div>`;
+
+      openModal(`
+        <div class="p-4 border-b border-slate-800 flex items-center justify-between">
+          <div>
+            <h3 class="text-base font-bold text-white">${escapeHtml(ex.name)}</h3>
+            <p class="text-xs text-slate-400">${escapeHtml(ex.muscle)} • Geçmiş Kayıtlar</p>
+          </div>
+          <button onclick="closeModal()" class="p-1.5 rounded-lg bg-slate-800 text-slate-400">✕</button>
+        </div>
+        <div class="p-4 overflow-y-auto space-y-2.5 flex-1">
+          ${listHtml}
+        </div>
+      `);
+    }
+
+    function openConfirmModal(title, messageHtml, confirmText, confirmBtnClass, onConfirm) {
+      window._pendingConfirmAction = onConfirm;
+      openModal(`
+        <div class="p-5">
+          <h3 class="text-lg font-bold text-white mb-2">${title}</h3>
+          <p class="text-sm text-slate-300 leading-relaxed mb-5">${messageHtml}</p>
+          <div class="flex gap-2.5">
+            <button onclick="closeModal()" class="flex-1 py-3 rounded-xl bg-slate-800 text-slate-200 text-sm font-semibold">Vazgeç</button>
+            <button onclick="executePendingConfirm()" class="flex-1 py-3 rounded-xl ${confirmBtnClass} text-sm font-bold">${confirmText}</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function executePendingConfirm() {
+      const fn = window._pendingConfirmAction;
+      closeModal();
+      if (typeof fn === 'function') fn();
+    }
+
+    function openModal(innerHtml) {
+      const overlay = document.getElementById('modalOverlay');
+      const content = document.getElementById('modalContent');
+      content.innerHTML = innerHtml;
+      overlay.classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('modalOverlay').classList.add('hidden');
+    }
+
+    // Modal dışına tıklayınca kapat
+    document.getElementById('modalOverlay').addEventListener('click', (e) => {
+      if (e.target.id === 'modalOverlay') closeModal();
+    });
+
+    // Toast Bildirimi
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        success: 'bg-emerald-500 text-slate-950',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-slate-800 text-white border border-slate-700'
+      };
+      const el = document.createElement('div');
+      el.className = `${colors[type] || colors.info} px-4 py-3 rounded-2xl text-xs font-bold shadow-xl text-center transition-all duration-300`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-8px)';
+        setTimeout(() => el.remove(), 300);
+      }, 2600);
+    }
+
+    function formatDateTR(iso) {
+      try {
+        return new Date(iso).toLocaleDateString('tr-TR', {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit'
+        });
+      } catch (e) {
+        return iso;
+      }
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // =========================================================================
+    // 10. BAŞLATMA
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      loadData();
+      autoSelectDay();
+      updateNavUI();
+      render();
+    });
+  </script>
+</body>
+</html>
