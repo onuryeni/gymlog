@@ -1,6 +1,38 @@
 <!DOCTYPE html>
 <html lang="tr" class="dark">
 <head>
+  <link rel="apple-touch-icon" id="app-icon" href="">
+<script>
+  (function() {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 512;
+    const ctx = c.getContext('2d');
+
+    // Tam siyah arka plan
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, 512, 512);
+
+    // Beyaz dambıl çizimi
+    ctx.fillStyle = '#FFFFFF';
+    const r = (x, y, w, h, rad) => {
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, rad);
+      ctx.fill();
+    };
+
+    // Orta tutma barı
+    r(166, 238, 180, 36, 8);
+    // Sol ağırlık plakaları
+    r(128, 176, 36, 160, 12);
+    r(88, 202, 32, 108, 10);
+    // Sağ ağırlık plakaları
+    r(348, 176, 36, 160, 12);
+    r(392, 202, 32, 108, 10);
+
+    document.getElementById('app-icon').href = c.toDataURL('image/png');
+  })();
+</script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>GymLog — Antrenman Takip</title>
